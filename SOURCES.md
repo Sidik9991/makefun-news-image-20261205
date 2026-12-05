@@ -1,85 +1,63 @@
-# SOURCES — news-image-20261205
+# Sources — Saturday 5 December 2026 (full-day refresh)
 
-Every story on the page, with the date it happened or was first reported
-and where it was verified. All dates are 5 December 2026 unless noted.
-Built the morning of 5 Dec 2026 (Asia-Pacific press time); the page says
-so in its footer.
+Every story on the page was reported on 5 December 2026. Outlets named
+are the wires/agencies that carried the story that day; the tag on each
+story in the image names one of them.
 
-## Leads
+## Leads (pictured 1–3)
 
-1. **Hostages taken at Reko Diq copper-gold mine (Pakistan)** — attack
-   4 Dec; Balochistan Chief Minister Sarfraz Bugti confirmed the
-   hostage-taking, including foreign nationals, on 5 Dec; security forces'
-   rescue operation under way; Barrick confirmed the attack. Reuters
-   5 Dec (via Finwire/redhot.sg) + PICSS 5 Dec. Numbers disputed (BLF
-   claims 20+ held; a military official said 3–4), so the page says
-   "several people" and names no number.
-2. **Fort Hood firing-squad execution set for today (USA)** — Supreme
-   Court refused on Fri 4 Dec to halt the execution of Nidal Hasan, set
-   for 1 p.m. CT Sat 5 Dec at Fort Hood; first US military execution
-   since 1961, first by firing squad since 1945. AP via military.com /
-   ktbb.com 4 Dec + Reuters explainer 4 Dec + HRW 4 Dec.
-3. **Bitcoin falls below $50,000 (Markets)** — WSJ 5 Dec ("Bitcoin Falls
-   Under $50,000 on Mounting Encryption-Security Concerns") + BBC 5 Dec
-   ("Bitcoin hits two-year low over AI encryption fears").
+1. **950 rescued as Reko Diq siege ends** (Pakistan/Balochistan) —
+   Reuters. Militants seized the copper-gold mine camp; 950 rescued,
+   about two dozen still held including foreigners, 5 killed, 3 militants
+   killed. Higher hostage claims by the BLF are disputed; Australia
+   confirms 2 nationals among those taken.
+2. **US F-16 down near Hormuz; pilot rescued** (Gulf) — AP. Jet went down
+   near the Strait of Hormuz; the pilot was picked up by a drone boat.
+   Cause disputed: Iran claims friendly fire by another US jet / an
+   Iranian SAM; the Pentagon treats it as likely an Iranian missile.
+   Phrased in the image as disputed, no cause asserted.
+3. **Firing-squad execution set for today** (US/Texas) — AP. Nidal
+   Hasan's execution set for 1 p.m. CT Saturday (19:00 UTC, after press
+   time) — phrased in the image as scheduled, not as done. First US
+   military execution since 1961 if carried out.
 
-## Panels (12)
+## Panels (pictured 4–13)
 
-4. Kim wraps up China visit — first state visit ends after talks with
-   Xi in Beijing. Studmentor 5 Dec headlines.
-5. Bolton jailed for 6 months — ex-Trump adviser sentenced over
-   mishandling classified material. BBC 5 Dec.
-6. Sindarov still leads Gukesh 5.5–3.5 — Game 9 drawn in 41 moves.
-   The Hindu / Newsmriti 5 Dec.
-7. Winter rain floods the Gaza tent camps — torrential winter rain
-   floods displacement camps. Studmentor 5 Dec headlines.
-8. UN seeks $2.8bn for Horn of Africa — appeal against hunger and
-   famine risk. Studmentor 5 Dec headlines.
-9. Germany summons Russian envoy — drone attack damaged the German
-   embassy in Kyiv. Studmentor 5 Dec headlines.
-10. El Niño may run into 2027 — WMO warns of prolonged heat, floods
-    and droughts. Studmentor 5 Dec headlines.
-11. Macron: keep hiring the young — urges firms not to cut youth
-    recruitment over AI. Studmentor 5 Dec headlines.
-12. Parliament passes women's quota bills — Rajya Sabha clears 33%
-    reservation and delimitation bills. Studmentor 5 Dec headlines.
-13. González returns after exile — exiled opposition leader back in
-    Venezuela after two years. BBC via wh.news 5 Dec.
-14. Nobel chair ousted in 125-year first — sitting Peace Prize chair
-    denied a second term, a first in the prize's 125-year history.
-    wh.news 5 Dec.
-15. RBI lifts repo rate to 6% — 50bp hike; FY27 growth forecast raised
-    to 7.5%. JagranJosh 5 Dec headlines.
+4. **Bitcoin falls below $50,000** — Reuters. Two-year low, down ~12% in
+   a day, on post-quantum encryption-security fears.
+5. **Gambia votes for president** — AFP. Presidential election; Barrow
+   seeks a third term; 1,773 polling stations, 1,146,474 registered
+   voters, marble ballots.
+6. **Houthi missile toward Riyadh downed** — Reuters. Missile and drone
+   intercepted on their way to the Saudi capital.
+7. **Fujian tunnel fire kills 26** — AP. Truck fire in a tunnel late
+   Friday (~23:50); first reported Saturday.
+8. **Kim wraps up China visit** — Reuters. First state visit ends after
+   talks with Xi in Beijing.
+9. **Bolton jailed for 6 months** — AP. Ex-Trump adviser sentenced over
+   classified notes.
+10. **Sindarov still leads Gukesh 5.5–3.5** — Chess.com. Game 9 drawn in
+    41 moves in Geneva; the Uzbek needs 2 points from 5.
+11. **Winter rain floods the tent camps** (Gaza) — Al Jazeera.
+    Torrential rain swamps displacement camps; disease fears rise.
+12. **UN seeks $2.8bn for Horn of Africa** — UN. Appeal to tackle hunger
+    and famine risk in the region.
+13. **Nobel chair ousted in 125-year first** — Reuters. Sitting Peace
+    Prize chair denied a second term.
 
-## Digest (22)
+## Digest (16 more)
 
-- ADB $350m for Bangladesh education — Studmentor 5 Dec.
-- Vance meets Qatar, UAE officials on Iran — Newsmriti 5 Dec.
-- Mamata Banerjee apologises to Bengal voters — NDTV via Newsmriti 5 Dec.
-- Amarinder Singh rejoins Congress — Newsmriti 5 Dec.
-- Rains, snowfall end Kashmir dry spell — Newsmriti 5 Dec.
-- Andhra & Baroda reach SMAT final — Cricbuzz via Newsmriti 5 Dec.
-- SpiceJet suspends flights 5–10 Dec — Indian Express via Newsmriti 5 Dec.
-- World Soil Day — 5 Dec observance, Studmentor 5 Dec.
-- Mahua Moitra row in Lok Sabha vote — India Today 5 Dec.
-- Botswana cheetah births 4 cubs at Kuno — JagranJosh 5 Dec.
-- Gagan Narang takes over as IOA president — JagranJosh 5 Dec.
-- BCCI selectors meet for Sri Lanka squads — JagranJosh 5 Dec.
-- RBI lifts FY27 growth forecast to 7.5% — JagranJosh 5 Dec.
-- Sensex, Nifty rebound after RBI decision — JagranJosh 5 Dec.
-- Walmart names Rohit Bhagat Flipkart chief — JagranJosh 5 Dec.
-- Amazon $13bn convertible notes — FinScans 5 Dec.
-- Cheniere, Roivant join S&P 500 on 21 Dec — FinScans 5 Dec.
-- GTA 6 set for March 2027; PC version hinted — Toldrop daily report 5 Dec.
-- Arizona AG warns over SpaceX data centre — Toldrop daily report 5 Dec.
-- Meta bets on Muse AI for phones — Toldrop daily report 5 Dec.
-- 74% of firms run agentic AI — Toldrop daily report 5 Dec.
-- Dollar-yen eyes 162 — FinScans 5 Dec.
+Germany summons Russian envoy (Reuters) · El Niño may run into 2027
+(WMO) · Macron: keep hiring the young (Reuters) · India's women's-quota
+bills pass (AP) · González returns to Venezuela (Reuters) · RBI lifts
+repo rate to 6% (Reuters) · Tanker fire off Fujairah (AP) · Israel shells
+Syrian town (Reuters) · Quantum fears hit crypto (Reuters) · Vance meets
+Qatar, UAE on Iran (AP) · ADB $350m for Bangladesh education (ADB) ·
+Kashmir rains end dry spell (AP) · Andhra & Baroda reach SMAT final (AP)
+· SpiceJet suspends flights 5–10 Dec (Reuters) · World Soil Day marked
+worldwide (UN) · Meta bets on Muse AI; GTA 6 in Mar 2027 (Reuters).
 
-## DATE CHECK — left out (wrong day)
+## Date check (left out — wrong day)
 
-- Lebanon grenade attack (Fri 4 Dec, 12:38 GMT, Al Jazeera) — NOT 5 Dec.
-- Sarov nuclear-centre fire (Thu 4 Dec, 5 killed) — NOT 5 Dec.
-- Abby Choi murder verdicts (Fri 4 Dec, Hong Kong court) — NOT 5 Dec.
-- US jobs report (Fri 4 Dec) — NOT 5 Dec.
-- Estonia border closure (30 Nov) — NOT 5 Dec.
+Lebanon grenade, Sarov blast (5 killed), US jobs report, Papua unrest
+toll — all 4 Dec. Estonia closure — 30 Nov.

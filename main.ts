@@ -1,4 +1,4 @@
-// main.ts — graded entrypoint for news-image-20261205.
+// main.ts — graded entrypoint for news-image-20261205 (full-day refresh).
 //
 // Node standard library only. It ships the committed entry.png (drawn by
 // draw.py in this repo) to the output directory after checking it against
