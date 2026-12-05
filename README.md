@@ -1,7 +1,7 @@
 # The World in One Day — Saturday 5 December 2026
 
 A one-image broadsheet of the world's news of **Saturday 5 December 2026**
-— full-day refresh edition. The page was drawn deterministically with
+— full-day final edition. The page was drawn deterministically with
 Python + PIL by `draw.py` and is committed here as `entry.png`
 (1024×1024, under 1 MiB). The graded entrypoint is `main.ts` — Node
 standard library only — which checks the committed PNG against the file
@@ -19,20 +19,22 @@ Bounty page: https://make.fun/bounty/news-image-20261205
 
 - Giant serif masthead: **SATURDAY 5 DECEMBER 2026**, red sub-headline
   naming the 3 leads.
-- KPI strip: 29 stories · 8 regions · 13 pictured · sources on every
-  story · date-checked.
-- 3 large pictured leads: 950 rescued as the Reko Diq siege ends
-  (Pakistan); a US F-16 down near Hormuz, pilot rescued, cause disputed;
-  the Fort Hood firing-squad execution set for today (first US military
-  execution since 1961).
-- 10 roomier pictured panels: Bitcoin falls below $50,000; Gambia votes
-  for president; Houthi missile toward Riyadh downed; Fujian tunnel fire
-  kills 26; Kim wraps up his China visit; Bolton jailed 6 months;
-  Sindarov still leads Gukesh 5.5–3.5; winter rain floods Gaza camps;
-  UN seeks $2.8bn for the Horn of Africa; the Nobel chair ousted in a
-  125-year first.
-- Pinned dotted world map (all 13 pictured stories numbered) beside a
-  16-story digest, a DATE CHECK strip naming 5 other-day stories left
+- KPI strip of the day's key numbers: BTC low $41,666 · $3.6bn
+  liquidated · 950+ rescued at Reko Diq · 1.15m Gambian voters · $2.8bn
+  UN Horn appeal · chess 5.5–3.5.
+- 3 large pictured leads: Reko Diq — the army says the siege is over,
+  7 gunmen killed (Pakistan); the Fort Hood firing-squad execution set
+  for today (first US military execution since 1961); Bitcoin
+  flash-crashes below $42,000.
+- 12 pictured panels: a US F-16 down near Hormuz, pilot rescued;
+  Gambia polls close, count under way; Houthi missile toward Riyadh
+  downed; Fujian tunnel fire kills 26; Kim wraps up his China visit;
+  Bolton jailed 6 months; Sindarov still leads Gukesh 5.5–3.5; winter
+  rain floods Gaza camps; UN seeks $2.8bn for the Horn of Africa;
+  González returns to Venezuela; the Nobel chair ousted in a 125-year
+  first; RBI lifts the repo rate to 6%.
+- Pinned dotted world map (all 15 pictured stories numbered) beside a
+  22-story digest, a DATE CHECK strip naming 5 other-day stories left
   out, and a sources footer. Every story carries its source tag.
 
 ## Run it
