@@ -1,37 +1,43 @@
-# Sources — Saturday 5 December 2026 (full-day final edition)
+# Sources — Saturday 5 December 2026 (full-day refresh)
 
-Every story on the page was reported on 5 December 2026. Outlets named
-are the wires/agencies that carried the story that day; the tag on each
-story in the image names one of them.
+Every story on the page was reported on 5 December 2026. The tag on each
+story in the image names one of the outlets that carried it that day.
 
 ## Leads (pictured 1–3)
 
-1. **Reko Diq: army says siege over, 7 gunmen killed** (Pakistan/
-   Balochistan) — Reuters/ISPR. ISPR says the SSG operation at the
-   Barrick copper-gold mine camp concluded: all 7 attackers killed,
-   1,000+ evacuated; 8 captives were killed, including 3 foreigners,
-   and 1 soldier died. Balochistan's CM had said earlier that 950 were
-   secured and about two dozen still held — the image carries both
-   accounts. Australia confirms 2 nationals among those taken (digest).
-2. **Firing-squad execution set for today** (US/Texas) — AP. Nidal
-   Hasan's execution set for 1 p.m. CT Saturday (19:00 UTC, after press
-   time) after a judge denied another emergency stay and a last habeas
-   appeal went back to the Supreme Court — phrased in the image as
-   scheduled, not as done. First US military execution since 1961 if
-   carried out.
-3. **Bitcoin flash-crashes below $42,000** (Markets) — Reuters.
-   Intraday low $41,666 (Bitstamp), about $3.6bn liquidated in 24 hours
-   ($2.36bn in one hour, CoinGlass), on post-quantum encryption fears;
-   recovered toward $44.5–45.5k.
+1. **Reko Diq rescue ends: 8 dead, 7 gunmen killed** (Pakistan/
+   Balochistan) — ISPR/Reuters. The SSG rescue and clearance operation
+   at the Barrick copper-gold mine camp ended Saturday night: all 7
+   attackers killed, 1,000+ employees evacuated alive, 8 captives
+   killed (3 foreign employees and 5 Pakistani workers), 1 soldier
+   died in the first firefight. Earlier in the day the interior
+   minister had said about 950 were recovered and a small number
+   remained held. The attack began the night of 4–5 Dec.
+2. **Firing squad executes Hasan at Fort Hood** (US/Texas) — AP/
+   Reuters. Nidal Hasan, 56, pronounced dead at 1:17 p.m. CST after a
+   volunteer squad fired — the first US military execution since 1961
+   and the first by firing squad since World War II. The Supreme Court
+   had refused on Friday to halt it; 4 of the 14 volunteers fired live
+   rounds. Hasan killed 13 people at the base in 2009.
+3. **Bitcoin sinks to $40,833 in worst week since FTX** (Markets) —
+   CoinGlass/Reuters. Bitcoin's 5 Dec UTC session low was $40,833
+   (Binance daily data; open $45,500, close $43,079), after the
+   $41,666 low late on 4 Dec; $3.6bn in crypto positions liquidated in
+   24 hours, 497,530 traders, $2.36bn in a single hour; the fear index
+   hit a record low of 4. Down about a quarter in a week.
 
 ## Panels (pictured 4–15)
 
-4. **US F-16 down near Hormuz; pilot rescued** (Gulf) — AP. Jet went
-   down near the Strait of Hormuz; the pilot was picked up by a drone
-   boat. Cause disputed — phrased in the image as disputed.
-5. **Gambia polls close; count under way** — AFP. Presidential
-   election; Barrow seeks a third term; 1,146,474 registered voters,
-   marble ballots; polls closed 17:00 GMT, results expected Sunday.
+4. **F-16 down off Hormuz; pilot saved by drone boat** (Gulf) —
+   Reuters. The jet went down 4 Dec near the Strait of Hormuz; the
+   pilot ejected and was picked up by a Saronic Corsair drone boat,
+   then by combat search and rescue; in good condition. The Pentagon
+   was reported (Washington Post) to see an Iranian missile as the
+   likely cause; CENTCOM says the cause is under investigation.
+5. **Barrow leads Gambia's first count** — AFP. Presidential election;
+   Barrow seeks a third term; 1,146,474 registered voters, marble
+   ballots; polls closed 17:00 GMT; first 4 of 53 constituencies gave
+   Barrow 38.1%, Darboe 26.6%, Bensouda 24.5%; result expected Sunday.
 6. **Houthi missile toward Riyadh downed** — Reuters. Missile and
    drone intercepted on their way to the Saudi capital.
 7. **Fujian tunnel fire kills 26** — AP. Truck fire in a tunnel late

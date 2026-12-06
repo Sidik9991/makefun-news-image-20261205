@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Draw the 5 December 2026 world-news broadsheet (1024x1024 PNG).
+"""Render the 5 December 2026 one-day news broadsheet (1024x1024 PNG).
 
-Fresh composition for news-image-20261205. Deterministic: no clock, no
-random, no network. Reads only the DejaVu fonts shipped in assets/fonts/.
-Writes entry.png next to this file (or to MAKEFUN_DRAW_OUT when set).
+New composition for the news-image-20261205 full-day refresh. Deterministic:
+no clock, no randomness, no network; it reads only the DejaVu fonts shipped
+in assets/fonts/. Output goes to entry.png beside this file (or to the path
+in MAKEFUN_DRAW_OUT). Text is shrink-to-fit everywhere, so the run never
+fails on a content warning.
 
-Layout (frozen atlas format): giant serif date masthead, KPI strip, three
-large pictured leads, twelve small pictured panels, a DATE CHECK strip, a
-pinned dotted world map beside a 22-line digest, footer sources line.
-37 stories, 9 regions, 15 pictured. Text never fails the run: fit() shrinks
-fonts until the text fits its box, and main() still exits 0 on warnings.
+Page plan (atlas broadsheet): oversized serif date masthead, a red subhead
+naming the three leads, a dark KPI strip, three large illustrated leads,
+twelve small illustrated panels, a DATE CHECK strip, a dotted world map with
+numbered pins beside a 22-item digest, and a sources footer.
+37 dated stories, 9 regions, 15 pictured.
 """
 import math
 import os
@@ -17,166 +19,180 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-FDIR = os.path.join(ROOT, "assets", "fonts")
-SYSF = "/usr/share/fonts/truetype/dejavu"
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT_DIR = os.path.join(HERE, "assets", "fonts")
+FALLBACK_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
-def font_path(name):
-    p = os.path.join(FDIR, name)
-    if os.path.exists(p):
-        return p
-    return os.path.join(SYSF, name)
+def font_file(name):
+    cand = os.path.join(FONT_DIR, name)
+    if os.path.exists(cand):
+        return cand
+    return os.path.join(FALLBACK_DIR, name)
 
 
-SERIF_B = font_path("DejaVuSerif-Bold.ttf")
-SERIF = font_path("DejaVuSerif.ttf")
-SANS_B = font_path("DejaVuSans-Bold.ttf")
-SANS = font_path("DejaVuSans.ttf")
+SERIF_BOLD = font_file("DejaVuSerif-Bold.ttf")
+SERIF_REG = font_file("DejaVuSerif.ttf")
+SANS_BOLD = font_file("DejaVuSans-Bold.ttf")
+SANS_REG = font_file("DejaVuSans.ttf")
 
-W, H = 1024, 1024
-PAPER = (247, 243, 234, 255)
-INK = (24, 24, 28, 255)
-NAVY = (18, 32, 64, 255)
-RED = (178, 24, 28, 255)
-GOLD = (176, 124, 0, 255)
-MUTED = (96, 96, 100, 255)
-PANEL_BG = (255, 255, 255, 255)
-MAP_DOT = (120, 140, 165, 255)
+PAGE_W, PAGE_H = 1024, 1024
+MARGIN = 18
+CONTENT_W = PAGE_W - 2 * MARGIN
 
-WARNINGS = []
+PAPER = (247, 243, 234)
+INK = (24, 24, 28)
+NAVY = (18, 32, 64)
+CRIMSON = (178, 24, 28)
+GOLD = (255, 210, 90)
+MUTED = (96, 96, 100)
+CARD = (255, 255, 255)
+HAIRLINE = (200, 196, 188)
+MAP_INK = (120, 140, 165)
+MAP_PAPER = (232, 238, 245)
+WHITE = (255, 255, 255)
+DARK = (30, 30, 34)
 
 
-def F(path, size):
-    return ImageFont.truetype(path, size)
+def load_font(path, size):
+    return ImageFont.truetype(path, int(size))
 
 
-def wrap(draw, text, font, max_w):
-    """Greedy word wrap; returns list of lines that fit max_w."""
-    words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        trial = (cur + " " + w).strip()
-        if draw.textlength(trial, font=font) <= max_w or not cur:
-            cur = trial
+def wrap_text(canvas, text, font, max_width):
+    """Greedy word wrap returning the lines that fit max_width."""
+    out, current = [], ""
+    for word in text.split():
+        trial = (current + " " + word).strip()
+        if canvas.textlength(trial, font=font) <= max_width or not current:
+            current = trial
         else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
+            out.append(current)
+            current = word
+    if current:
+        out.append(current)
+    return out
 
 
-def fit(draw, text, path, size, max_w, max_lines, min_size=7):
-    """Shrink font until wrapped text fits width and line budget.
-
-    Returns (lines, font). Never raises for ordinary text.
-    """
+def fit_text(canvas, text, path, size, max_width, max_lines, floor=7):
+    """Shrink the font until the wrapped text fits width and line budget."""
     size = int(size)
-    while size > min_size:
-        f = F(path, size)
-        lines = wrap(draw, text, f, max_w)
+    while size > floor:
+        f = load_font(path, size)
+        lines = wrap_text(canvas, text, f, max_width)
         if len(lines) <= max_lines and all(
-            draw.textlength(ln, font=f) <= max_w for ln in lines
+            canvas.textlength(ln, font=f) <= max_width for ln in lines
         ):
             return lines, f
         size -= 1
-    f = F(path, min_size)
-    lines = wrap(draw, text, f, max_w)[:max_lines]
-    return lines, f
+    f = load_font(path, floor)
+    return wrap_text(canvas, text, f, max_width)[:max_lines], f
 
 
-def fit_one(draw, text, path, size, max_w, min_size=10):
-    """Shrink a single line until it fits max_w. Returns (text, font)."""
+def fit_single(canvas, text, path, size, max_width, floor=10):
+    """Shrink one line until it fits max_width."""
     size = int(size)
-    while size > min_size:
-        f = F(path, size)
-        if draw.textlength(text, font=f) <= max_w:
+    while size > floor:
+        f = load_font(path, size)
+        if canvas.textlength(text, font=f) <= max_width:
             return text, f
         size -= 1
-    return text, F(path, min_size)
+    return text, load_font(path, floor)
 
 
-def text_block(draw, x, y, w, lines, font, fill, leading=None, align="left"):
-    """Draw lines; returns y just below the block."""
-    lh = leading or int(font.size * 1.18)
+def draw_lines(canvas, x, y, width, lines, font, fill, leading=None):
+    """Draw a block of lines left-aligned; return the y below the block."""
+    step = leading or int(font.size * 1.18)
     for ln in lines:
-        if align == "center":
-            tw = draw.textlength(ln, font=font)
-            draw.text((x + (w - tw) / 2, y), ln, font=font, fill=fill)
-        else:
-            draw.text((x, y), ln, font=font, fill=fill)
-        y += lh
+        canvas.text((x, y), ln, font=font, fill=fill)
+        y += step
     return y
 
 
-# ---------------------------------------------------------------- content
+# ------------------------------------------------------------------ content
 DATE_LINE = "SATURDAY 5 DECEMBER 2026"
 KICKER = "THE WORLD IN ONE DAY"
-SUBHEAD = ("Reko Diq siege ends  ·  Fort Hood firing squad set for today  ·  "
-           "Bitcoin flash-crashes below $42,000")
-KPI = ("BTC LOW $41,666   ·   $3.6BN LIQUIDATED   ·   950+ RESCUED AT REKO DIQ   ·   "
-       "1.15M GAMBIAN VOTERS   ·   $2.8BN UN HORN APPEAL   ·   CHESS 5.5-3.5")
+SUBHEAD = ("Reko Diq rescue ends, 8 dead  ·  Fort Hood firing squad carries "
+           "out first US military execution since 1961  ·  Bitcoin sinks "
+           "to $40,833")
+KPI_LINE = ("FORT HOOD 1:17 P.M.   ·   REKO DIQ 8 DEAD, 1,000+ OUT   ·   "
+            "BTC LOW $40,833   ·   $3.6BN LIQUIDATED   ·   GAMBIA 1.15M "
+            "VOTERS   ·   CHESS 5.5-3.5")
 
-LEADS = [
-    dict(num=1, kicker="PAKISTAN  ·  BALOCHISTAN  ·  BREAKING",
-         head="Reko Diq: army says siege over, 7 gunmen killed",
-         line=("1,000+ evacuated; 8 captives killed, incl. 3 foreigners; the "
-               "CM had said two dozen still held. — Reuters/ISPR"),
-         scene="mine", lon=66.0, lat=29.0),
-    dict(num=2, kicker="UNITED STATES  ·  TEXAS",
-         head="Firing-squad execution set for today",
-         line=("The Supreme Court cleared Nidal Hasan's 1 p.m. execution — "
-               "the first by the US military since 1961. — AP"),
-         scene="dawn", lon=-97.8, lat=31.1),
-    dict(num=3, kicker="MARKETS  ·  CRYPTO",
-         head="Bitcoin flash-crashes below $42,000",
-         line=("Intraday low $41,666; $3.6bn liquidated in 24 hours as "
-               "quantum fears rattle crypto. — Reuters"),
-         scene="chart", lon=-87.6, lat=41.9),
+TOP_STORIES = [
+    dict(no=1, tag="PAKISTAN  ·  BALOCHISTAN  ·  RESCUE OVER",
+         head="Reko Diq rescue ends: 8 dead, 7 gunmen killed",
+         deck=("1,000+ workers brought out alive; 8 captives killed, incl. "
+               "3 foreigners; 1 soldier died in the first firefight. "
+               "— ISPR/Reuters"),
+         art="mine", lon=66.0, lat=29.0),
+    dict(no=2, tag="UNITED STATES  ·  TEXAS",
+         head="Firing squad executes Hasan at Fort Hood",
+         deck=("Pronounced dead at 1:17 p.m. — the first US military "
+               "execution since 1961, the first by firing squad since "
+               "World War II. — AP/Reuters"),
+         art="dawn", lon=-97.8, lat=31.1),
+    dict(no=3, tag="MARKETS  ·  CRYPTO",
+         head="Bitcoin sinks to $40,833 in worst week since FTX",
+         deck=("Down about a quarter in a week; $3.6bn liquidated in a "
+               "day; the fear index hits a record low of 4. "
+               "— CoinGlass/Reuters"),
+         art="chart", lon=-87.6, lat=41.9),
 ]
 
-PANELS = [
-    dict(num=4, kicker="GULF  ·  STRAIT OF HORMUZ",
-         head="US F-16 down near Hormuz; pilot rescued",
-         line="Jet went down near the strait; pilot picked up by a drone boat; cause disputed. — AP",
-         scene="jet", lon=56.5, lat=26.5),
-    dict(num=5, kicker="GAMBIA", head="Gambia polls close; count under way",
-         line="Barrow seeks a third term; 1.15m registered; marble ballots. — AFP",
-         scene="ballot", lon=-16.6, lat=13.4),
-    dict(num=6, kicker="SAUDI ARABIA", head="Houthi missile toward Riyadh downed",
-         line="Missile and drone intercepted on their way to the capital. — Reuters",
-         scene="missile", lon=46.7, lat=24.7),
-    dict(num=7, kicker="CHINA", head="Fujian tunnel fire kills 26",
-         line="Truck fire in a tunnel late Friday; first reported Saturday. — AP",
-         scene="fire", lon=118.0, lat=26.0),
-    dict(num=8, kicker="ASIA", head="Kim wraps up China visit",
-         line="First state visit ends after talks with Xi in Beijing. — Reuters",
-         scene="train", lon=116.4, lat=39.9),
-    dict(num=9, kicker="USA", head="Bolton jailed for 6 months",
-         line="Ex-Trump adviser sentenced over classified notes. — AP",
-         scene="court", lon=-77.0, lat=38.9),
-    dict(num=10, kicker="CHESS  ·  GENEVA", head="Sindarov still leads Gukesh 5.5–3.5",
-         line="Game 9 drawn in 41 moves; Uzbek needs 2 points from 5. — Chess.com",
-         scene="chess", lon=6.1, lat=46.2),
-    dict(num=11, kicker="GAZA", head="Winter rain floods the tent camps",
-         line="Torrential rain swamps displacement camps; disease fears rise. — Al Jazeera",
-         scene="rain", lon=34.5, lat=31.5),
-    dict(num=12, kicker="AFRICA", head="UN seeks $2.8bn for Horn of Africa",
-         line="Appeal to tackle hunger and famine risk in the region. — UN",
-         scene="globe", lon=45.3, lat=2.0),
-    dict(num=13, kicker="VENEZUELA", head="González returns after exile",
-         line="Exiled opposition leader back home after two years. — Reuters",
-         scene="plane", lon=-66.9, lat=10.5),
-    dict(num=14, kicker="NORWAY", head="Nobel chair ousted in 125-year first",
-         line="Sitting Peace Prize chair denied a second term. — Reuters",
-         scene="medal", lon=10.7, lat=59.9),
-    dict(num=15, kicker="INDIA  ·  RBI", head="RBI lifts repo rate to 6%",
-         line="50bp hike to tame inflation; growth forecast raised to 7.5%. — Reuters",
-         scene="bank", lon=72.8, lat=19.1),
+PANEL_STORIES = [
+    dict(no=4, tag="GULF  ·  STRAIT OF HORMUZ",
+         head="F-16 down off Hormuz; pilot saved by drone boat",
+         deck=("Pentagon said to see an Iranian missile as the likely "
+               "cause; CENTCOM says it is still investigating. — Reuters"),
+         art="jet", lon=56.5, lat=26.5),
+    dict(no=5, tag="GAMBIA",
+         head="Barrow leads Gambia's first count",
+         deck=("First 4 of 53 seats: Barrow 38%, Darboe 27%; polls closed "
+               "5 p.m., result due Sunday. — AFP"),
+         art="ballot", lon=-16.6, lat=13.4),
+    dict(no=6, tag="SAUDI ARABIA",
+         head="Houthi missile toward Riyadh downed",
+         deck="Missile and drone intercepted on their way to the capital. — Reuters",
+         art="missile", lon=46.7, lat=24.7),
+    dict(no=7, tag="CHINA",
+         head="Fujian tunnel fire kills 26",
+         deck="Truck fire in a tunnel late Friday; first reported Saturday. — AP",
+         art="fire", lon=118.0, lat=26.0),
+    dict(no=8, tag="ASIA",
+         head="Kim wraps up China visit",
+         deck="First state visit ends after talks with Xi in Beijing. — Reuters",
+         art="train", lon=116.4, lat=39.9),
+    dict(no=9, tag="USA",
+         head="Bolton jailed for 6 months",
+         deck="Ex-Trump adviser sentenced over classified notes. — AP",
+         art="court", lon=-77.0, lat=38.9),
+    dict(no=10, tag="CHESS  ·  GENEVA",
+         head="Sindarov still leads Gukesh 5.5–3.5",
+         deck="Game 9 drawn in 41 moves; the Uzbek needs 2 points from 5. — Chess.com",
+         art="chess", lon=6.1, lat=46.2),
+    dict(no=11, tag="GAZA",
+         head="Winter rain floods the tent camps",
+         deck="Torrential rain swamps displacement camps; disease fears rise. — Al Jazeera",
+         art="rain", lon=34.5, lat=31.5),
+    dict(no=12, tag="AFRICA",
+         head="UN seeks $2.8bn for Horn of Africa",
+         deck="Appeal to tackle hunger and famine risk in the region. — UN",
+         art="globe", lon=45.3, lat=2.0),
+    dict(no=13, tag="VENEZUELA",
+         head="González returns after exile",
+         deck="Exiled opposition leader back home after two years. — Reuters",
+         art="plane", lon=-66.9, lat=10.5),
+    dict(no=14, tag="NORWAY",
+         head="Nobel chair ousted in 125-year first",
+         deck="Sitting Peace Prize chair denied a second term. — Reuters",
+         art="medal", lon=10.7, lat=59.9),
+    dict(no=15, tag="INDIA  ·  RBI",
+         head="RBI lifts repo rate to 6%",
+         deck="50bp hike to tame inflation; growth forecast raised to 7.5%. — Reuters",
+         art="bank", lon=72.8, lat=19.1),
 ]
 
-DIGEST = [
+BRIEF_ITEMS = [
     ("Germany summons Russian envoy", "Reuters"),
     ("El Niño may run into 2027", "WMO"),
     ("Macron: keep hiring the young", "Reuters"),
@@ -201,206 +217,160 @@ DIGEST = [
     ("Walmart names Rohit Bhagat Flipkart chief", "Reuters"),
 ]
 
-DATE_CHECK = ("DATE CHECK — left out (wrong day): Lebanon grenade · Sarov blast, "
-              "5 killed · US jobs report · Papua unrest toll (all 4 Dec) · "
-              "Estonia closure (30 Nov)")
-FOOTER = ("Sources: Reuters · AP · AFP · BBC · Al Jazeera · UN/WMO · Chess.com — "
-          "reported 5 Dec 2026. Full-day final edition.")
+DATE_CHECK_LINE = ("DATE CHECK — left out (wrong day): Lebanon grenade · "
+                   "Sarov blast, 5 killed · US jobs report · Papua unrest "
+                   "toll (all 4 Dec) · Estonia closure (30 Nov)")
+FOOTER_LINE = ("Sources: Reuters · AP · AFP · BBC · Al Jazeera · UN/WMO · "
+               "Chess.com — reported 5 Dec 2026. Full-day final edition.")
 
-# ---------------------------------------------------------------- scenes
-SCENE_BG = {
+# ------------------------------------------------------------------ artwork
+ART_BG = {
     "mine": (196, 58, 48), "dawn": (38, 52, 92), "chart": (24, 32, 44),
     "train": (24, 90, 120), "court": (70, 70, 78), "chess": (250, 244, 230),
-    "rain": (60, 90, 120), "globe": (30, 90, 140), "embassy": (140, 60, 60),
-    "sun": (220, 140, 30), "crowd": (90, 60, 120), "parliament": (150, 90, 30),
-    "plane": (30, 110, 90), "medal": (176, 124, 0), "bank": (40, 80, 60),
-    "jet": (38, 52, 92), "ballot": (30, 90, 60), "missile": (120, 50, 30),
-    "fire": (200, 70, 20), "ship": (24, 60, 90),
+    "rain": (60, 90, 120), "globe": (30, 90, 140), "plane": (30, 110, 90),
+    "medal": (176, 124, 0), "bank": (40, 80, 60), "jet": (38, 52, 92),
+    "ballot": (30, 90, 60), "missile": (120, 50, 30), "fire": (200, 70, 20),
 }
 
 
-def scene(draw, kind, x, y, w, h):
-    """Small geometric pictogram for one story. Abstract shapes only."""
-    bg = SCENE_BG.get(kind, (90, 90, 90))
-    draw.rectangle([x, y, x + w - 1, y + h - 1], fill=bg)
+def draw_art(canvas, kind, x, y, w, h):
+    """One small geometric illustration per story. Abstract shapes only."""
+    canvas.rectangle([x, y, x + w - 1, y + h - 1], fill=ART_BG.get(kind, (90, 90, 90)))
     cx, cy = x + w / 2, y + h / 2
-    white = (255, 255, 255, 255)
-    dark = (30, 30, 34, 255)
     if kind == "mine":
-        draw.polygon([(x + 4, y + h - 6), (x + w * 0.38, y + h * 0.30),
-                      (x + w * 0.62, y + h - 6)], fill=(120, 30, 30))
-        draw.polygon([(x + w * 0.45, y + h - 6), (x + w * 0.72, y + h * 0.42),
-                      (x + w - 4, y + h - 6)], fill=(90, 22, 22))
-        draw.polygon([(x + w * 0.38, y + h * 0.30), (x + w * 0.30, y + h * 0.44),
-                      (x + w * 0.46, y + h * 0.44)], fill=white)
-        draw.ellipse([x + w - 22, y + 5, x + w - 8, y + 19], fill=(255, 200, 40))
-        draw.text((x + w - 18, y + 6), "!", font=F(SANS_B, 11), fill=dark)
+        canvas.polygon([(x + 4, y + h - 6), (x + w * 0.38, y + h * 0.30),
+                        (x + w * 0.62, y + h - 6)], fill=(120, 30, 30))
+        canvas.polygon([(x + w * 0.45, y + h - 6), (x + w * 0.72, y + h * 0.42),
+                        (x + w - 4, y + h - 6)], fill=(90, 22, 22))
+        canvas.polygon([(x + w * 0.38, y + h * 0.30), (x + w * 0.30, y + h * 0.44),
+                        (x + w * 0.46, y + h * 0.44)], fill=WHITE)
+        canvas.ellipse([x + w - 22, y + 5, x + w - 8, y + 19], fill=(255, 200, 40))
+        canvas.text((x + w - 18, y + 6), "!", font=load_font(SANS_BOLD, 11), fill=DARK)
     elif kind == "dawn":
-        draw.ellipse([cx - 13, cy - 24, cx + 13, cy + 2], fill=(255, 170, 60))
-        draw.ellipse([cx - 8, cy - 19, cx + 8, cy - 3], fill=(255, 220, 120))
-        draw.rectangle([x + 4, y + h - 18, x + w - 4, y + h - 4], fill=(20, 24, 40))
+        canvas.ellipse([cx - 13, cy - 24, cx + 13, cy + 2], fill=(255, 170, 60))
+        canvas.ellipse([cx - 8, cy - 19, cx + 8, cy - 3], fill=(255, 220, 120))
+        canvas.rectangle([x + 4, y + h - 18, x + w - 4, y + h - 4], fill=(20, 24, 40))
         for i in range(5):
             bx = x + 6 + i * (w - 12) / 5
-            draw.rectangle([bx, y + h - 26, bx + 8, y + h - 18], fill=(20, 24, 40))
-            draw.rectangle([bx + 2, y + h - 24, bx + 6, y + h - 20],
-                           fill=(255, 210, 90))
+            canvas.rectangle([bx, y + h - 26, bx + 8, y + h - 18], fill=(20, 24, 40))
+            canvas.rectangle([bx + 2, y + h - 24, bx + 6, y + h - 20],
+                             fill=(255, 210, 90))
     elif kind == "chart":
-        draw.line([(x + 8, y + h - 10), (x + w - 8, y + h - 10)], fill=white, width=2)
-        draw.line([(x + 8, y + 8), (x + 8, y + h - 10)], fill=white, width=2)
+        canvas.line([(x + 8, y + h - 10), (x + w - 8, y + h - 10)], fill=WHITE, width=2)
+        canvas.line([(x + 8, y + 8), (x + 8, y + h - 10)], fill=WHITE, width=2)
         pts = [(x + 10, y + 12), (x + w * 0.3, y + 20), (x + w * 0.5, y + 16),
                (x + w * 0.7, y + h * 0.55), (x + w - 10, y + h - 16)]
-        draw.line(pts, fill=(255, 90, 80), width=3)
-        draw.ellipse([pts[-1][0] - 3, pts[-1][1] - 3, pts[-1][0] + 3, pts[-1][1] + 3],
-                     fill=(255, 90, 80))
+        canvas.line(pts, fill=(255, 90, 80), width=3)
+        canvas.ellipse([pts[-1][0] - 3, pts[-1][1] - 3, pts[-1][0] + 3, pts[-1][1] + 3],
+                       fill=(255, 90, 80))
     elif kind == "train":
-        draw.rectangle([x + 6, y + h * 0.30, x + w - 6, y + h * 0.72], fill=(230, 230, 230))
-        draw.rectangle([x + 6, y + h * 0.30, x + w - 6, y + h * 0.42], fill=RED)
+        canvas.rectangle([x + 6, y + h * 0.30, x + w - 6, y + h * 0.72],
+                         fill=(230, 230, 230))
+        canvas.rectangle([x + 6, y + h * 0.30, x + w - 6, y + h * 0.42], fill=CRIMSON)
         for i in range(3):
-            draw.rectangle([x + 12 + i * 14, y + h * 0.46, x + 22 + i * 14,
-                            y + h * 0.60], fill=(40, 60, 90))
-        draw.line([(x, y + h - 8), (x + w, y + h - 8)], fill=white, width=2)
+            canvas.rectangle([x + 12 + i * 14, y + h * 0.46, x + 22 + i * 14,
+                              y + h * 0.60], fill=(40, 60, 90))
+        canvas.line([(x, y + h - 8), (x + w, y + h - 8)], fill=WHITE, width=2)
     elif kind == "court":
-        draw.rectangle([x + 6, y + 8, x + w - 6, y + 16], fill=white)
+        canvas.rectangle([x + 6, y + 8, x + w - 6, y + 16], fill=WHITE)
         for i in range(4):
             px = x + 10 + i * (w - 20) / 4
-            draw.rectangle([px, y + 18, px + 5, y + h - 14], fill=white)
-        draw.rectangle([x + 4, y + h - 14, x + w - 4, y + h - 8], fill=white)
+            canvas.rectangle([px, y + 18, px + 5, y + h - 14], fill=WHITE)
+        canvas.rectangle([x + 4, y + h - 14, x + w - 4, y + h - 8], fill=WHITE)
     elif kind == "chess":
         s = min(w, h) / 4
         for r in range(4):
             for c in range(4):
                 if (r + c) % 2 == 0:
-                    draw.rectangle([x + c * s, y + r * s, x + (c + 1) * s,
-                                    y + (r + 1) * s], fill=(40, 40, 44))
-        draw.ellipse([x + s * 1.2, y + s * 0.9, x + s * 1.9, y + s * 1.6],
-                     fill=(255, 255, 255), outline=dark, width=2)
-        draw.ellipse([x + s * 2.4, y + s * 2.2, x + s * 3.1, y + s * 2.9],
-                     fill=(40, 40, 44), outline=white, width=2)
+                    canvas.rectangle([x + c * s, y + r * s, x + (c + 1) * s,
+                                      y + (r + 1) * s], fill=(40, 40, 44))
+        canvas.ellipse([x + s * 1.2, y + s * 0.9, x + s * 1.9, y + s * 1.6],
+                       fill=WHITE, outline=DARK, width=2)
+        canvas.ellipse([x + s * 2.4, y + s * 2.2, x + s * 3.1, y + s * 2.9],
+                       fill=(40, 40, 44), outline=WHITE, width=2)
     elif kind == "rain":
-        draw.ellipse([x + 8, y + 8, x + 30, y + 26], fill=(200, 205, 210))
-        draw.ellipse([x + 22, y + 4, x + 46, y + 24], fill=(220, 224, 228))
-        draw.ellipse([x + 36, y + 10, x + w - 8, y + 28], fill=(200, 205, 210))
+        canvas.ellipse([x + 8, y + 8, x + 30, y + 26], fill=(200, 205, 210))
+        canvas.ellipse([x + 22, y + 4, x + 46, y + 24], fill=(220, 224, 228))
+        canvas.ellipse([x + 36, y + 10, x + w - 8, y + 28], fill=(200, 205, 210))
         for i in range(4):
             rx = x + 12 + i * 11
-            draw.line([(rx, y + 32), (rx - 3, y + 44)], fill=(150, 190, 230), width=2)
-        draw.polygon([(x + 8, y + h - 6), (x + 20, y + h - 20), (x + 32, y + h - 6)],
-                     fill=(190, 180, 160))
-        draw.polygon([(x + w - 34, y + h - 6), (x + w - 22, y + h - 22),
-                      (x + w - 10, y + h - 6)], fill=(190, 180, 160))
+            canvas.line([(rx, y + 32), (rx - 3, y + 44)], fill=(150, 190, 230), width=2)
+        canvas.polygon([(x + 8, y + h - 6), (x + 20, y + h - 20), (x + 32, y + h - 6)],
+                       fill=(190, 180, 160))
+        canvas.polygon([(x + w - 34, y + h - 6), (x + w - 22, y + h - 22),
+                        (x + w - 10, y + h - 6)], fill=(190, 180, 160))
     elif kind == "globe":
-        draw.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], outline=white, width=3)
-        draw.ellipse([cx - 9, cy - 20, cx + 9, cy + 20], outline=white, width=2)
-        draw.line([(cx - 20, cy), (cx + 20, cy)], fill=white, width=2)
-        draw.arc([cx - 20, cy - 10, cx + 20, cy + 10], 200, 340, fill=white, width=2)
-    elif kind == "embassy":
-        draw.rectangle([x + 10, y + 16, x + w - 10, y + h - 8], fill=(235, 228, 210))
-        draw.polygon([(x + 6, y + 16), (cx, y + 4), (x + w - 6, y + 16)], fill=(200, 60, 50))
-        for i in range(3):
-            draw.rectangle([x + 14 + i * 12, y + 24, x + 22 + i * 12, y + 40],
-                           fill=(60, 70, 90))
-        draw.rectangle([cx - 5, y + 44, cx + 5, y + h - 8], fill=(60, 50, 40))
-    elif kind == "sun":
-        draw.ellipse([cx - 13, cy - 16, cx + 13, cy + 10], fill=(255, 220, 90))
-        for i in range(8):
-            a = i * math.pi / 4
-            x1 = cx + 17 * math.cos(a)
-            y1 = cy - 3 + 17 * math.sin(a)
-            x2 = cx + 23 * math.cos(a)
-            y2 = cy - 3 + 23 * math.sin(a)
-            draw.line([(x1, y1), (x2, y2)], fill=(255, 220, 90), width=2)
-        for i, wy in enumerate((h - 12, h - 7)):
-            draw.arc([x + 6, y + wy - 5, x + w - 6, y + wy + 5], 0, 180,
-                     fill=(170, 220, 250), width=2)
-    elif kind == "crowd":
-        for i, ox in enumerate((-14, 0, 14)):
-            draw.ellipse([cx + ox - 6, cy - 14, cx + ox + 6, cy - 2], fill=white)
-            draw.pieslice([cx + ox - 10, cy - 2, cx + ox + 10, cy + 16], 180, 360,
-                          fill=white if i != 1 else (255, 200, 60))
-    elif kind == "parliament":
-        draw.ellipse([cx - 16, cy - 18, cx + 16, cy + 2], fill=(255, 255, 255))
-        draw.rectangle([x + 6, y + h * 0.45, x + w - 6, y + h - 6], fill=(235, 225, 200))
-        for i in range(4):
-            px = x + 10 + i * (w - 20) / 4
-            draw.rectangle([px, y + h * 0.52, px + 5, y + h - 10], fill=(120, 70, 20))
+        canvas.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], outline=WHITE, width=3)
+        canvas.ellipse([cx - 9, cy - 20, cx + 9, cy + 20], outline=WHITE, width=2)
+        canvas.line([(cx - 20, cy), (cx + 20, cy)], fill=WHITE, width=2)
+        canvas.arc([cx - 20, cy - 10, cx + 20, cy + 10], 200, 340, fill=WHITE, width=2)
     elif kind == "plane":
-        draw.polygon([(x + 8, cy - 4), (x + w - 14, cy - 10), (x + w - 6, cy - 2),
-                      (x + w - 14, cy + 2), (x + 8, cy + 4)], fill=white)
-        draw.polygon([(cx - 2, cy - 4), (cx + 6, cy - 18), (cx + 12, cy - 4)],
-                     fill=white)
-        draw.line([(x + 6, y + h - 8), (x + w - 6, y + h - 8)], fill=white, width=2)
+        canvas.polygon([(x + 8, cy - 4), (x + w - 14, cy - 10), (x + w - 6, cy - 2),
+                        (x + w - 14, cy + 2), (x + 8, cy + 4)], fill=WHITE)
+        canvas.polygon([(cx - 2, cy - 4), (cx + 6, cy - 18), (cx + 12, cy - 4)],
+                       fill=WHITE)
+        canvas.line([(x + 6, y + h - 8), (x + w - 6, y + h - 8)], fill=WHITE, width=2)
         for i in range(3):
-            draw.line([(x + 10 + i * 14, y + h - 14), (x + 14 + i * 14, y + h - 10)],
-                      fill=white, width=2)
+            canvas.line([(x + 10 + i * 14, y + h - 14), (x + 14 + i * 14, y + h - 10)],
+                        fill=WHITE, width=2)
     elif kind == "medal":
-        draw.ellipse([cx - 14, cy - 16, cx + 14, cy + 12], outline=white, width=3)
-        draw.ellipse([cx - 8, cy - 10, cx + 8, cy + 6], fill=(255, 210, 80))
-        draw.text((cx - 4, cy - 9), "1", font=F(SANS_B, 13), fill=dark)
-        draw.polygon([(cx - 8, cy + 12), (cx - 2, cy + 26), (cx + 2, cy + 12)],
-                     fill=(200, 60, 50))
-        draw.polygon([(cx + 2, cy + 12), (cx + 8, cy + 26), (cx + 12, cy + 12)],
-                     fill=(40, 90, 160))
+        canvas.ellipse([cx - 14, cy - 16, cx + 14, cy + 12], outline=WHITE, width=3)
+        canvas.ellipse([cx - 8, cy - 10, cx + 8, cy + 6], fill=(255, 210, 80))
+        canvas.text((cx - 4, cy - 9), "1", font=load_font(SANS_BOLD, 13), fill=DARK)
+        canvas.polygon([(cx - 8, cy + 12), (cx - 2, cy + 26), (cx + 2, cy + 12)],
+                       fill=(200, 60, 50))
+        canvas.polygon([(cx + 2, cy + 12), (cx + 8, cy + 26), (cx + 12, cy + 12)],
+                       fill=(40, 90, 160))
     elif kind == "bank":
-        draw.polygon([(x + 6, y + 14), (cx, y + 4), (x + w - 6, y + 14)], fill=white)
+        canvas.polygon([(x + 6, y + 14), (cx, y + 4), (x + w - 6, y + 14)], fill=WHITE)
         for i in range(3):
             px = x + 12 + i * (w - 24) / 3
-            draw.rectangle([px, y + 18, px + 5, y + h - 10], fill=white)
-        draw.rectangle([x + 6, y + h - 10, x + w - 6, y + h - 6], fill=white)
-        draw.text((cx - 7, y + h - 26), "%", font=F(SANS_B, 12), fill=white)
+            canvas.rectangle([px, y + 18, px + 5, y + h - 10], fill=WHITE)
+        canvas.rectangle([x + 6, y + h - 10, x + w - 6, y + h - 6], fill=WHITE)
+        canvas.text((cx - 7, y + h - 26), "%", font=load_font(SANS_BOLD, 12), fill=WHITE)
     elif kind == "jet":
-        # swept-wing jet in flight, nose right
-        draw.polygon([(x + 8, cy - 3), (x + w - 16, cy - 8), (x + w - 6, cy - 1),
-                      (x + w - 16, cy + 4), (x + 8, cy + 3)], fill=white)
-        draw.polygon([(cx - 4, cy - 3), (cx + 4, cy - 18), (cx + 10, cy - 3)],
-                     fill=white)
-        draw.polygon([(cx + 2, cy + 3), (cx + 8, cy + 16), (cx + 14, cy + 3)],
-                     fill=white)
-        draw.line([(x + 6, cy), (x - 2, cy)], fill=(255, 150, 60), width=3)
-        draw.line([(x, cy - 2), (x - 6, cy - 4)], fill=(255, 200, 90), width=2)
-        draw.ellipse([x + w - 26, cy - 5, x + w - 14, cy + 1], fill=(140, 200, 240))
+        canvas.polygon([(x + 8, cy - 3), (x + w - 16, cy - 8), (x + w - 6, cy - 1),
+                        (x + w - 16, cy + 4), (x + 8, cy + 3)], fill=WHITE)
+        canvas.polygon([(cx - 4, cy - 3), (cx + 4, cy - 18), (cx + 10, cy - 3)],
+                       fill=WHITE)
+        canvas.polygon([(cx + 2, cy + 3), (cx + 8, cy + 16), (cx + 14, cy + 3)],
+                       fill=WHITE)
+        canvas.line([(x + 6, cy), (x - 2, cy)], fill=(255, 150, 60), width=3)
+        canvas.line([(x, cy - 2), (x - 6, cy - 4)], fill=(255, 200, 90), width=2)
+        canvas.ellipse([x + w - 26, cy - 5, x + w - 14, cy + 1], fill=(140, 200, 240))
     elif kind == "ballot":
-        # ballot box with a marble dropping in
-        draw.rectangle([x + 10, y + h * 0.42, x + w - 10, y + h - 8],
-                       fill=(235, 228, 210))
-        draw.polygon([(x + 6, y + h * 0.42), (cx, y + h * 0.30),
-                      (x + w - 6, y + h * 0.42)], fill=(200, 60, 50))
-        draw.rectangle([cx - 8, y + h * 0.36, cx + 8, y + h * 0.44], fill=dark)
-        draw.ellipse([cx - 7, y + 6, cx + 7, y + 20], fill=(255, 255, 255),
-                     outline=(200, 200, 200), width=1)
-        draw.text((cx - 5, y + h - 24), "\u2713", font=F(SANS_B, 14), fill=(30, 90, 60))
+        canvas.rectangle([x + 10, y + h * 0.42, x + w - 10, y + h - 8],
+                         fill=(235, 228, 210))
+        canvas.polygon([(x + 6, y + h * 0.42), (cx, y + h * 0.30),
+                        (x + w - 6, y + h * 0.42)], fill=(200, 60, 50))
+        canvas.rectangle([cx - 8, y + h * 0.36, cx + 8, y + h * 0.44], fill=DARK)
+        canvas.ellipse([cx - 7, y + 6, cx + 7, y + 20], fill=WHITE,
+                       outline=(200, 200, 200), width=1)
+        canvas.text((cx - 5, y + h - 24), "\u2713", font=load_font(SANS_BOLD, 14),
+                    fill=(30, 90, 60))
     elif kind == "missile":
-        # interceptor streak rising, burst at top right
-        draw.line([(x + 10, y + h - 8), (x + w - 18, y + 12)], fill=white, width=3)
-        draw.line([(x + 10, y + h - 8), (x + w - 26, y + 20)], fill=(255, 200, 90),
-                  width=2)
+        canvas.line([(x + 10, y + h - 8), (x + w - 18, y + 12)], fill=WHITE, width=3)
+        canvas.line([(x + 10, y + h - 8), (x + w - 26, y + 20)], fill=(255, 200, 90),
+                    width=2)
         for i in range(6):
             a = i * math.pi / 3
             bx, by = x + w - 16, y + 12
-            draw.line([(bx, by), (bx + 9 * math.cos(a), by + 9 * math.sin(a))],
-                      fill=(255, 220, 120), width=2)
-        draw.ellipse([x + w - 21, y + 7, x + w - 11, y + 17], fill=(255, 240, 160))
+            canvas.line([(bx, by), (bx + 9 * math.cos(a), by + 9 * math.sin(a))],
+                        fill=(255, 220, 120), width=2)
+        canvas.ellipse([x + w - 21, y + 7, x + w - 11, y + 17], fill=(255, 240, 160))
     elif kind == "fire":
-        # flame over a tunnel mouth
-        draw.rectangle([x + 8, y + h * 0.45, x + w - 8, y + h - 6], fill=(40, 40, 44))
-        draw.ellipse([x + 12, y + h * 0.50, x + w - 12, y + h - 10], fill=(20, 20, 24))
-        draw.polygon([(cx - 12, y + h * 0.42), (cx - 4, y + h * 0.10),
-                      (cx + 2, y + h * 0.34), (cx + 8, y + h * 0.06),
-                      (cx + 14, y + h * 0.42)], fill=(255, 170, 40))
-        draw.polygon([(cx - 6, y + h * 0.42), (cx, y + h * 0.24),
-                      (cx + 6, y + h * 0.42)], fill=(255, 230, 120))
-    elif kind == "ship":
-        # tanker hull with a smoke plume
-        draw.polygon([(x + 6, y + h - 16), (x + w - 6, y + h - 16),
-                      (x + w - 12, y + h - 6), (x + 12, y + h - 6)], fill=dark)
-        draw.rectangle([x + 14, y + h - 24, x + w - 14, y + h - 16],
-                       fill=(200, 60, 50))
-        draw.rectangle([cx - 3, y + 14, cx + 3, y + h - 24], fill=white)
-        for i in range(3):
-            draw.ellipse([cx - 4 + i * 7, y + 4 + i * 2, cx + 4 + i * 7,
-                          y + 12 + i * 2], fill=(220, 220, 220))
+        canvas.rectangle([x + 8, y + h * 0.45, x + w - 8, y + h - 6], fill=(40, 40, 44))
+        canvas.ellipse([x + 12, y + h * 0.50, x + w - 12, y + h - 10], fill=(20, 20, 24))
+        canvas.polygon([(cx - 12, y + h * 0.42), (cx - 4, y + h * 0.10),
+                        (cx + 2, y + h * 0.34), (cx + 8, y + h * 0.06),
+                        (cx + 14, y + h * 0.42)], fill=(255, 170, 40))
+        canvas.polygon([(cx - 6, y + h * 0.42), (cx, y + h * 0.24),
+                        (cx + 6, y + h * 0.42)], fill=(255, 230, 120))
 
 
-# ---------------------------------------------------------------- map
-CONTINENTS = [
+# ------------------------------------------------------------------ world map
+# Coarse continent outlines (lon, lat), drawn as a dotted land map.
+LAND = [
     # North America
     [(-168, 66), (-140, 70), (-125, 71), (-110, 68), (-95, 80), (-85, 70),
      (-75, 73), (-60, 60), (-55, 47), (-65, 45), (-75, 35), (-80, 26),
@@ -431,196 +401,177 @@ CONTINENTS = [
 ]
 
 
-def inside(lon, lat, poly):
-    """Ray-casting point-in-polygon."""
-    n = len(poly)
-    j = n - 1
-    ok = False
-    for i in range(n):
-        xi, yi = poly[i]
-        xj, yj = poly[j]
-        if (yi > lat) != (yj > lat):
-            xint = (xj - xi) * (lat - yi) / (yj - yi) + xi
-            if lon < xint:
-                ok = not ok
-        j = i
-    return ok
+def point_in_poly(lon, lat, poly):
+    """Ray casting; True when (lon, lat) lies inside the polygon."""
+    inside_flag = False
+    prev = poly[-1]
+    for cur in poly:
+        if (cur[1] > lat) != (prev[1] > lat):
+            x_cross = (prev[0] - cur[0]) * (lat - cur[1]) / (prev[1] - cur[1]) + cur[0]
+            if lon < x_cross:
+                inside_flag = not inside_flag
+        prev = cur
+    return inside_flag
 
 
-def on_land(lon, lat):
-    return any(inside(lon, lat, p) for p in CONTINENTS)
+def is_land(lon, lat):
+    return any(point_in_poly(lon, lat, p) for p in LAND)
 
-# ---------------------------------------------------------------- layout
-def build():
-    img = Image.new("RGB", (W, H), PAPER)
+
+# ------------------------------------------------------------------ compose
+def compose():
+    img = Image.new("RGB", (PAGE_W, PAGE_H), PAPER)
     d = ImageDraw.Draw(img)
-    MX = 18
-    CW = W - 2 * MX
-
-    # --- masthead
     y = 20
-    _, kf = fit_one(d, KICKER, SANS_B, 15, CW)
-    d.text((MX, y), KICKER, font=kf, fill=RED)
+
+    # masthead
+    _, kicker_font = fit_single(d, KICKER, SANS_BOLD, 15, CONTENT_W)
+    d.text((MARGIN, y), KICKER, font=kicker_font, fill=CRIMSON)
     y += 22
-    date_txt, df = fit_one(d, DATE_LINE, SERIF_B, 62, CW, min_size=30)
-    d.text((MX, y), date_txt, font=df, fill=NAVY)
-    y += int(df.size * 1.05) + 4
-    sub_lines, sf = fit(d, SUBHEAD, SANS_B, 16, CW, 1)
-    text_block(d, MX, y, CW, sub_lines, sf, RED)
+    date_txt, date_font = fit_single(d, DATE_LINE, SERIF_BOLD, 62, CONTENT_W, floor=30)
+    d.text((MARGIN, y), date_txt, font=date_font, fill=NAVY)
+    y += int(date_font.size * 1.05) + 4
+    sub_lines, sub_font = fit_text(d, SUBHEAD, SANS_BOLD, 16, CONTENT_W, 1)
+    draw_lines(d, MARGIN, y, CONTENT_W, sub_lines, sub_font, CRIMSON)
     y += 24
-    d.line([(MX, y), (MX + CW, y)], fill=NAVY, width=3)
+    d.line([(MARGIN, y), (MARGIN + CONTENT_W, y)], fill=NAVY, width=3)
     y += 8
 
-    # --- KPI strip
-    kpi_txt, kpf = fit_one(d, KPI, SANS_B, 13, CW)
-    d.rectangle([MX, y, MX + CW, y + 24], fill=NAVY)
-    tw = d.textlength(kpi_txt, font=kpf)
-    d.text((MX + (CW - tw) / 2, y + 5), kpi_txt, font=kpf, fill=(255, 255, 255))
+    # KPI strip
+    kpi_txt, kpi_font = fit_single(d, KPI_LINE, SANS_BOLD, 13, CONTENT_W)
+    d.rectangle([MARGIN, y, MARGIN + CONTENT_W, y + 24], fill=NAVY)
+    tw = d.textlength(kpi_txt, font=kpi_font)
+    d.text((MARGIN + (CONTENT_W - tw) / 2, y + 5), kpi_txt, font=kpi_font, fill=WHITE)
     y += 32
 
-    # --- lead 1 (full width, red band, scene right)
+    # lead 1: full width, crimson band, art on the right
     lead_h = 138
-    d.rectangle([MX, y, MX + CW, y + lead_h], fill=(178, 24, 28))
-    L1 = LEADS[0]
-    sx, sy, sw, sh = MX + CW - 132, y + 10, 122, lead_h - 20
-    scene(d, L1["scene"], sx, sy, sw, sh)
-    tx = MX + 14
-    tw1 = sw - 0  # scene occupies right 132px
-    k_lines, kf1 = fit(d, L1["kicker"], SANS_B, 13, CW - 160, 1)
-    text_block(d, tx, y + 10, CW - 160, k_lines, kf1, (255, 210, 90))
-    h_lines, hf = fit(d, L1["head"], SANS_B, 30, CW - 160, 2)
-    text_block(d, tx, y + 30, CW - 160, h_lines, hf, (255, 255, 255),
-               leading=int(hf.size * 1.08))
-    ln_lines, lf = fit(d, L1["line"], SANS, 14, CW - 160, 2)
-    text_block(d, tx, y + 30 + len(h_lines) * int(hf.size * 1.08) + 6,
-               CW - 160, ln_lines, lf, (255, 235, 235), leading=17)
+    d.rectangle([MARGIN, y, MARGIN + CONTENT_W, y + lead_h], fill=CRIMSON)
+    first = TOP_STORIES[0]
+    draw_art(d, first["art"], MARGIN + CONTENT_W - 132, y + 10, 122, lead_h - 20)
+    text_w = CONTENT_W - 160
+    tag_lines, tag_font = fit_text(d, first["tag"], SANS_BOLD, 13, text_w, 1)
+    draw_lines(d, MARGIN + 14, y + 10, text_w, tag_lines, tag_font, GOLD)
+    head_lines, head_font = fit_text(d, first["head"], SANS_BOLD, 30, text_w, 2)
+    draw_lines(d, MARGIN + 14, y + 30, text_w, head_lines, head_font, WHITE,
+               leading=int(head_font.size * 1.08))
+    deck_lines, deck_font = fit_text(d, first["deck"], SANS_REG, 14, text_w, 2)
+    draw_lines(d, MARGIN + 14, y + 30 + len(head_lines) * int(head_font.size * 1.08) + 6,
+               text_w, deck_lines, deck_font, (255, 235, 235), leading=17)
     y += lead_h + 8
 
-    # --- leads 2 & 3 (two columns, each with a scene)
-    col_w = (CW - 12) // 2
-    lead2_h = 148
-    for i, L in enumerate(LEADS[1:]):
-        x0 = MX + i * (col_w + 12)
-        d.rectangle([x0, y, x0 + col_w, y + lead2_h], fill=PANEL_BG,
-                    outline=(200, 196, 188), width=1)
+    # leads 2 and 3: two columns, art beside the headline
+    col_w = (CONTENT_W - 12) // 2
+    second_h = 148
+    for i, story in enumerate(TOP_STORIES[1:]):
+        x0 = MARGIN + i * (col_w + 12)
+        d.rectangle([x0, y, x0 + col_w, y + second_h], fill=CARD,
+                    outline=HAIRLINE, width=1)
         d.rectangle([x0, y, x0 + col_w, y + 26], fill=NAVY)
-        k_lines, kf2 = fit(d, L["kicker"], SANS_B, 13, col_w - 16, 1)
-        text_block(d, x0 + 8, y + 6, col_w - 16, k_lines, kf2, (255, 210, 90))
-        ssz = 74
-        scene(d, L["scene"], x0 + 8, y + 34, ssz, ssz)
-        tx2 = x0 + 8 + ssz + 10
-        tw2 = col_w - 8 - ssz - 10 - 8
-        h_lines, hf2 = fit(d, L["head"], SANS_B, 21, tw2, 3)
-        yy = text_block(d, tx2, y + 34, tw2, h_lines, hf2, INK,
-                        leading=int(hf2.size * 1.08))
-        ln_lines, lf2 = fit(d, L["line"], SANS, 12, col_w - 16, 2)
-        text_block(d, x0 + 8, y + 34 + ssz + 6, col_w - 16, ln_lines, lf2,
-                   (70, 70, 74), leading=15)
-    y += lead2_h + 8
+        tag_lines, tag_font = fit_text(d, story["tag"], SANS_BOLD, 13, col_w - 16, 1)
+        draw_lines(d, x0 + 8, y + 6, col_w - 16, tag_lines, tag_font, GOLD)
+        art_size = 74
+        draw_art(d, story["art"], x0 + 8, y + 34, art_size, art_size)
+        tx = x0 + 8 + art_size + 10
+        tw2 = col_w - 8 - art_size - 10 - 8
+        head_lines, head_font = fit_text(d, story["head"], SANS_BOLD, 21, tw2, 3)
+        draw_lines(d, tx, y + 34, tw2, head_lines, head_font, INK,
+                   leading=int(head_font.size * 1.08))
+        deck_lines, deck_font = fit_text(d, story["deck"], SANS_REG, 12, col_w - 16, 2)
+        draw_lines(d, x0 + 8, y + 34 + art_size + 6, col_w - 16, deck_lines,
+                   deck_font, (70, 70, 74), leading=15)
+    y += second_h + 8
 
-    # --- 12 small panels: 4 rows x 3 cols
-    pw = (CW - 22) // 3
-    ph = 78
-    for r in range(4):
-        for c in range(3):
-            p = PANELS[r * 3 + c]
-            x0 = MX + c * (pw + 11)
-            y0 = y + r * (ph + 6)
-            d.rectangle([x0, y0, x0 + pw, y0 + ph], fill=PANEL_BG,
-                        outline=(200, 196, 188), width=1)
-            scene(d, p["scene"], x0 + 6, y0 + 6, 62, 62)
-            tx3 = x0 + 74
-            tw3 = pw - 74 - 8
-            k_lines, kf3 = fit(d, p["kicker"], SANS_B, 11, tw3, 1)
-            yy = text_block(d, tx3, y0 + 5, tw3, k_lines, kf3, RED)
-            h_lines, hf3 = fit(d, p["head"], SANS_B, 14, tw3, 2)
-            yy = text_block(d, tx3, yy + 1, tw3, h_lines, hf3, INK,
-                            leading=int(hf3.size * 1.1))
-            ln_lines, lf3 = fit(d, p["line"], SANS, 10, tw3, 2)
-            text_block(d, tx3, yy + 1, tw3, ln_lines, lf3, (80, 80, 84),
+    # twelve small panels: four rows of three
+    panel_w = (CONTENT_W - 22) // 3
+    panel_h = 78
+    for row in range(4):
+        for col in range(3):
+            p = PANEL_STORIES[row * 3 + col]
+            x0 = MARGIN + col * (panel_w + 11)
+            y0 = y + row * (panel_h + 6)
+            d.rectangle([x0, y0, x0 + panel_w, y0 + panel_h], fill=CARD,
+                        outline=HAIRLINE, width=1)
+            draw_art(d, p["art"], x0 + 6, y0 + 6, 62, 62)
+            tx = x0 + 74
+            tw3 = panel_w - 74 - 8
+            tag_lines, tag_font = fit_text(d, p["tag"], SANS_BOLD, 11, tw3, 1)
+            yy = draw_lines(d, tx, y0 + 5, tw3, tag_lines, tag_font, CRIMSON)
+            head_lines, head_font = fit_text(d, p["head"], SANS_BOLD, 14, tw3, 2)
+            yy = draw_lines(d, tx, yy + 1, tw3, head_lines, head_font, INK,
+                            leading=int(head_font.size * 1.1))
+            deck_lines, deck_font = fit_text(d, p["deck"], SANS_REG, 10, tw3, 2)
+            draw_lines(d, tx, yy + 1, tw3, deck_lines, deck_font, (80, 80, 84),
                        leading=12)
-    y += 4 * ph + 3 * 6 + 8
+    y += 4 * panel_h + 3 * 6 + 8
 
-    # --- DATE CHECK strip
-    dc_txt, dcf = fit_one(d, DATE_CHECK, SANS_B, 11, CW)
-    d.rectangle([MX, y, MX + CW, y + 24], fill=(255, 240, 180),
+    # DATE CHECK strip
+    check_txt, check_font = fit_single(d, DATE_CHECK_LINE, SANS_BOLD, 11, CONTENT_W)
+    d.rectangle([MARGIN, y, MARGIN + CONTENT_W, y + 24], fill=(255, 240, 180),
                 outline=(200, 170, 60), width=1)
-    d.text((MX + 8, y + 6), dc_txt, font=dcf, fill=(90, 60, 0))
+    d.text((MARGIN + 8, y + 6), check_txt, font=check_font, fill=(90, 60, 0))
     y += 32
 
-    # --- bottom band: dotted map (left) + digest (right)
-    bot_top = y
-    bot_h = H - 26 - bot_top
+    # bottom band: dotted map (left) + digest (right)
+    band_top = y
+    band_h = PAGE_H - 26 - band_top
     map_w = 396
-    d.rectangle([MX, bot_top, MX + map_w, bot_top + bot_h], fill=(232, 238, 245),
-                outline=(200, 196, 188), width=1)
-    mt, mf = fit_one(d, "WHERE IT HAPPENED — 15 PICTURED STORIES, NUMBERED",
-                     SANS_B, 11, map_w - 16)
-    d.text((MX + 8, bot_top + 6), mt, font=mf, fill=NAVY)
-    map_x0, map_y0 = MX + 8, bot_top + 26
-    map_w2, map_h2 = map_w - 16, bot_h - 34
+    d.rectangle([MARGIN, band_top, MARGIN + map_w, band_top + band_h], fill=MAP_PAPER,
+                outline=HAIRLINE, width=1)
+    map_title, map_font = fit_single(
+        d, "WHERE IT HAPPENED — 15 PICTURED STORIES, NUMBERED", SANS_BOLD, 11, map_w - 16)
+    d.text((MARGIN + 8, band_top + 6), map_title, font=map_font, fill=NAVY)
+    mx0, my0 = MARGIN + 8, band_top + 26
+    mw2, mh2 = map_w - 16, band_h - 34
     step = 7
     for gx in range(-180, 181, step):
         for gy in range(-58, 85, step):
-            if on_land(gx, gy):
-                px = map_x0 + (gx + 180) / 360 * map_w2
-                py = map_y0 + (84 - gy) / 142 * map_h2
-                d.ellipse([px - 1.4, py - 1.4, px + 1.4, py + 1.4], fill=MAP_DOT)
-    all_pic = LEADS + PANELS
-    nf = F(SANS_B, 7)
-    for p in all_pic:
-        px = map_x0 + (p["lon"] + 180) / 360 * map_w2
-        py = map_y0 + (84 - p["lat"]) / 142 * map_h2
-        d.ellipse([px - 4.5, py - 4.5, px + 4.5, py + 4.5], fill=RED,
-                    outline=(255, 255, 255, 255), width=1)
-        num = str(p["num"])
-        tw = d.textlength(num, font=nf)
-        d.text((px - tw / 2, py - 3.5), num, font=nf, fill=(255, 255, 255, 255))
+            if is_land(gx, gy):
+                px = mx0 + (gx + 180) / 360 * mw2
+                py = my0 + (84 - gy) / 142 * mh2
+                d.ellipse([px - 1.4, py - 1.4, px + 1.4, py + 1.4], fill=MAP_INK)
+    num_font = load_font(SANS_BOLD, 7)
+    for story in TOP_STORIES + PANEL_STORIES:
+        px = mx0 + (story["lon"] + 180) / 360 * mw2
+        py = my0 + (84 - story["lat"]) / 142 * mh2
+        d.ellipse([px - 4.5, py - 4.5, px + 4.5, py + 4.5], fill=CRIMSON,
+                  outline=WHITE, width=1)
+        num = str(story["no"])
+        tw = d.textlength(num, font=num_font)
+        d.text((px - tw / 2, py - 3.5), num, font=num_font, fill=WHITE)
 
     # digest, two columns
-    dx = MX + map_w + 12
-    dw = W - MX - dx
-    d.rectangle([dx, bot_top, dx + dw, bot_top + bot_h], fill=PANEL_BG,
-                outline=(200, 196, 188), width=1)
-    dt, df2 = fit_one(d, "THE DAY IN BRIEF — 22 MORE STORIES", SANS_B, 12, dw - 16)
-    d.text((dx + 8, bot_top + 6), dt, font=df2, fill=NAVY)
-    col2_w = (dw - 24) // 2
-    dgf = F(SANS, 10)
-    lh = 12
-    for i, (item, src) in enumerate(DIGEST):
+    dx = MARGIN + map_w + 12
+    dw = PAGE_W - MARGIN - dx
+    d.rectangle([dx, band_top, dx + dw, band_top + band_h], fill=CARD,
+                outline=HAIRLINE, width=1)
+    digest_title, digest_font = fit_single(d, "THE DAY IN BRIEF — 22 MORE STORIES",
+                                           SANS_BOLD, 12, dw - 16)
+    d.text((dx + 8, band_top + 6), digest_title, font=digest_font, fill=NAVY)
+    col_w2 = (dw - 24) // 2
+    for i, (item, src) in enumerate(BRIEF_ITEMS):
         col = 0 if i < 11 else 1
         row = i if i < 11 else i - 11
-        ix = dx + 8 + col * (col2_w + 8)
-        iy = bot_top + 26 + row * lh
-        bullet = f"{i + 1}."
-        d.text((ix, iy), bullet, font=F(SANS_B, 9), fill=RED)
+        ix = dx + 8 + col * (col_w2 + 8)
+        iy = band_top + 26 + row * 12
+        d.text((ix, iy), f"{i + 1}.", font=load_font(SANS_BOLD, 9), fill=CRIMSON)
         full = f"{item} — {src}"
-        lines, lf4 = fit(d, full, SANS, 10, col2_w - 20, 1)
-        d.text((ix + 18, iy), lines[0] if lines else full, font=lf4, fill=INK)
+        lines, line_font = fit_text(d, full, SANS_REG, 10, col_w2 - 20, 1)
+        d.text((ix + 18, iy), lines[0] if lines else full, font=line_font, fill=INK)
 
-    # --- footer
-    fy = H - 22
-    ft, ff = fit_one(d, FOOTER, SANS, 10, CW)
-    d.text((MX, fy + 4), ft, font=ff, fill=MUTED)
+    # footer
+    foot_txt, foot_font = fit_single(d, FOOTER_LINE, SANS_REG, 10, CONTENT_W)
+    d.text((MARGIN, PAGE_H - 18), foot_txt, font=foot_font, fill=MUTED)
     return img
 
 
-def main():
-    out = os.environ.get("MAKEFUN_DRAW_OUT",
-                         os.path.join(ROOT, "entry.png"))
-    try:
-        img = build()
-    except Exception as exc:  # never fail the run on a draw error
-        print(f"draw failed: {exc}", file=sys.stderr)
-        raise
+def run():
+    out = os.environ.get("MAKEFUN_DRAW_OUT", os.path.join(HERE, "entry.png"))
+    img = compose()
     img.save(out, format="PNG", optimize=True)
-    print(f"wrote {out} {img.size[0]}x{img.size[1]} "
-          f"{os.path.getsize(out)} bytes")
-    if WARNINGS:
-        for w in WARNINGS:
-            print(f"warning: {w}", file=sys.stderr)
+    print(f"wrote {out} {img.size[0]}x{img.size[1]} {os.path.getsize(out)} bytes")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
